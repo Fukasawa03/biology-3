@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>生物ノート</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+
+:root {
+  --bg: #0f0f0f;
+  --s1: #1c1c1e;
+  --s2: #2c2c2e;
+  --s3: #3a3a3c;
+  --border: rgba(255,255,255,0.08);
+  --t1: #f5f5f7;
+  --t2: rgba(245,245,247,0.55);
+  --t3: rgba(245,245,247,0.28);
+  --green: #30d158;
+  --green-dim: rgba(48,209,88,0.13);
+  --blue: #0a84ff;
+  --red: #ff453a;
+  --orange: #ff9f0a;
+  --st: env(safe-area-inset-top,0px);
+  --sb: env(safe-area-inset-bottom,0px);
+  --f: 'Noto Sans JP',-apple-system,BlinkMacSystemFont,sans-serif;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{font-family:var(--f);background:var(--bg);color:var(--t1);min-height:100dvh;overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:0;height:0}
+
+/* ── App ── */
+.app{max-width:430px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+
+/* ── Header ── */
+.hd{
+  position:sticky;top:0;z-index:40;
+  background:rgba(15,15,15,0.93);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--border);
+  padding:calc(var(--st) + 10px) 18px 0;
+}
+.hd-row{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px}
+.hd-left{}
+.hd-title{font-size:22px;font-weight:700;letter-spacing:-0.5px}
+.hd-sub{font-size:11px;color:var(--t2);margin-top:1px}
+.hd-right{display:flex;align-items:center;gap:10px}
+
+.icon-btn{
+  width:44px;height:44px;border-radius:50%;border:none;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:transform 0.12s,opacity 0.12s;
+  font-size:18px;
+}
+.icon-btn:active{transform:scale(0.88);opacity:0.7}
+.btn-add{background:var(--green);color:#000;font-size:24px;font-weight:200;box-shadow:0 4px 18px rgba(48,209,88,0.38)}
+.btn-sync{background:var(--s2);color:var(--t2)}
+.btn-sync.syncing{animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Filter bar ── */
+.filter-bar{
+  display:flex;gap:7px;overflow-x:auto;
+  padding:9px 0 10px;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+}
+.filter-bar::-webkit-scrollbar{display:none}
+.chip{
+  flex-shrink:0;padding:6px 14px;border-radius:20px;
+  border:1.5px solid var(--border);background:var(--s1);
+  color:var(--t2);font-size:12px;font-weight:500;
+  cursor:pointer;white-space:nowrap;font-family:var(--f);
+  transition:all 0.13s;
+}
+.chip.act{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.chip.add-tag{border-style:dashed;color:var(--t3)}
+.chip:active{transform:scale(0.94)}
+
+/* ── Controls ── */
+.ctrl{display:flex;align-items:center;justify-content:space-between;padding:6px 18px 8px}
+.ctrl-count{font-size:12px;color:var(--t3);font-weight:500}
+.reveal-btn{
+  display:flex;align-items:center;gap:5px;
+  padding:6px 13px;border-radius:20px;
+  border:1px solid var(--border);background:var(--s1);
+  color:var(--t2);font-size:11px;font-weight:600;
+  cursor:pointer;font-family:var(--f);white-space:nowrap;transition:all 0.13s;
+}
+.reveal-btn.on{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.reveal-btn:active{transform:scale(0.95)}
+
+/* ── Cards ── */
+.cards{flex:1;padding:4px 14px calc(var(--sb) + 30px);display:flex;flex-direction:column;gap:12px}
+.card{background:var(--s1);border-radius:16px;border:1px solid var(--border);animation:cIn 0.2s ease both;isolation:auto}
+/* NO overflow:hidden — it creates stacking context that traps action sheet behind cards */
+/* Apply border-radius clipping to inner elements instead */
+.card .q-text{/* inherits card radius via visual */}
+.card .ans-block .mask{border-radius:0 0 15px 15px}
+@keyframes cIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.card-head{padding:13px 13px 0;display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.card-meta{display:flex;align-items:center;gap:7px}
+.q-num{background:var(--s3);color:var(--t2);font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;letter-spacing:0.4px}
+.tag-pill{background:var(--green-dim);color:var(--green);font-size:10px;font-weight:600;padding:3px 9px;border-radius:6px}
+.menu-btn{
+  width:34px;height:34px;border-radius:9px;border:none;
+  background:var(--s2);color:var(--t2);
+  font-size:16px;letter-spacing:1.5px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-family:var(--f);transition:background 0.1s;
+}
+.menu-btn:active{background:var(--s3)}
+
+.q-text{font-size:14.5px;line-height:1.88;color:var(--t1);font-weight:400;padding:0 13px 13px;white-space:pre-wrap;letter-spacing:0.05px}
+
+/* Answer */
+.ans-wrap{border-top:1px solid var(--border);overflow:hidden;border-radius:0 0 15px 15px}
+.ans-head{display:flex;align-items:center;gap:6px;padding:8px 13px 6px}
+.ans-dot{width:6px;height:6px;border-radius:50%;background:var(--t3);flex-shrink:0;transition:background 0.22s}
+.ans-wrap.on .ans-dot{background:var(--green)}
+.ans-lbl{font-size:10px;font-weight:700;letter-spacing:0.8px;color:var(--t3);text-transform:uppercase;transition:color 0.22s}
+.ans-wrap.on .ans-lbl{color:var(--green)}
+
+.ans-block{position:relative;cursor:pointer;-webkit-user-select:none;user-select:none;min-height:52px}
+.ans-text{font-size:14px;line-height:1.85;color:var(--t1);font-weight:300;padding:0 13px 16px;white-space:pre-wrap;background:rgba(48,209,88,0.055);letter-spacing:0.05px}
+.mask{
+  position:absolute;inset:0;
+  background:#0c0c0c;
+  display:flex;align-items:center;justify-content:center;
+  transition:opacity 0.26s cubic-bezier(0.4,0,0.2,1);
+}
+.mask.off{opacity:0;pointer-events:none}
+.mask-txt{font-size:11px;color:rgba(255,255,255,0.18);letter-spacing:0.8px;font-weight:500}
+.ans-block::after{content:'';position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.16s}
+.ans-block:active::after{opacity:0.04}
+
+/* Empty */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 28px;text-align:center;color:var(--t3)}
+.empty-icon{font-size:44px;margin-bottom:14px;opacity:0.4}
+.empty-ttl{font-size:16px;font-weight:600;margin-bottom:6px}
+.empty-sub{font-size:13px;line-height:1.6}
+
+/* ── Sync status bar ── */
+.sync-bar{
+  display:flex;align-items:center;gap:7px;
+  padding:6px 18px 7px;
+  font-size:11px;color:var(--t3);
+  border-bottom:1px solid var(--border);
+  min-height:30px;
+}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--t3);flex-shrink:0}
+.sync-dot.ok{background:var(--green)}
+.sync-dot.err{background:var(--red)}
+.sync-dot.ing{background:var(--orange);animation:pulse 0.9s ease infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* ── Overlay (shared) ── */
+.ov{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,0.58);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  z-index:100;opacity:0;pointer-events:none;transition:opacity 0.26s;
+}
+.ov.on{opacity:1;pointer-events:all}
+
+/* ── Bottom sheet ── */
+.sheet{
+  position:fixed;bottom:0;left:50%;z-index:101;
+  width:100%;max-width:430px;
+  background:var(--s1);
+  border-radius:20px 20px 0 0;
+  padding:0 0 calc(var(--sb) + 6px);
+  max-height:93dvh;
+  display:flex;flex-direction:column;
+  transform:translateX(-50%) translateY(100%);
+  transition:transform 0.35s cubic-bezier(0.32,0.72,0,1);
+}
+.sheet.on{transform:translateX(-50%) translateY(0)}
+
+.sh-handle{width:36px;height:4px;background:var(--s3);border-radius:2px;margin:10px auto 0;flex-shrink:0}
+.sh-nav{display:flex;align-items:center;justify-content:space-between;padding:13px 18px 11px;border-bottom:1px solid var(--border);flex-shrink:0}
+.sh-cancel{font-size:15px;color:var(--t2);background:none;border:none;cursor:pointer;font-family:var(--f);padding:5px 0;transition:opacity 0.1s}
+.sh-cancel:active{opacity:0.5}
+.sh-ttl{font-size:16px;font-weight:700}
+.sh-save{font-size:15px;font-weight:700;color:var(--green);background:none;border:none;cursor:pointer;font-family:var(--f);padding:5px 0;transition:opacity 0.1s}
+.sh-save:active{opacity:0.5}
+
+.sh-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 18px;flex:1;display:flex;flex-direction:column;gap:15px}
+
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld-lbl{font-size:11px;font-weight:700;color:var(--t3);letter-spacing:0.7px;text-transform:uppercase;padding-left:2px}
+
+.fld input,.fld textarea{
+  width:100%;background:var(--s2);
+  border:1.5px solid var(--border);border-radius:12px;
+  padding:13px 14px;color:var(--t1);
+  font-size:15px;font-family:var(--f);font-weight:400;
+  outline:none;resize:none;-webkit-appearance:none;
+  transition:border-color 0.14s;line-height:1.5;
+}
+.fld input::placeholder,.fld textarea::placeholder{color:var(--t3)}
+.fld input:focus,.fld textarea:focus{border-color:var(--blue)}
+.fld textarea{min-height:108px;line-height:1.65}
+.fld textarea.ans-ta{min-height:128px}
+.fld textarea.ans-ta:focus{border-color:var(--green)}
+
+/* Tag picker inside sheet */
+.tag-picker{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.tag-opt{
+  padding:6px 13px;border-radius:20px;
+  border:1.5px solid var(--border);background:var(--s2);
+  color:var(--t2);font-size:12px;font-weight:500;
+  cursor:pointer;white-space:nowrap;font-family:var(--f);transition:all 0.12s;
+}
+.tag-opt.sel{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.tag-opt:active{transform:scale(0.93)}
+.tag-opt.new{border-style:dashed;color:var(--t3)}
+
+/* ── Action sheet ── */
+.act-ov{position:fixed;inset:0;z-index:490;opacity:0;pointer-events:none;transition:opacity 0.18s}
+.act-ov.on{opacity:1;pointer-events:all}
+
+.act-sheet{
+  position:fixed;bottom:0;left:50%;z-index:491;
+  width:100%;max-width:430px;
+  padding:0 12px calc(var(--sb) + 10px);
+  transform:translateX(-50%) translateY(100%);
+  transition:transform 0.28s cubic-bezier(0.32,0.72,0,1);
+}
+.act-sheet.on{transform:translateX(-50%) translateY(0)}
+
+.act-group{background:var(--s2);border-radius:14px;overflow:hidden;margin-bottom:8px}
+.act-btn{
+  width:100%;padding:17px;
+  font-size:17px;font-family:var(--f);font-weight:400;
+  background:none;border:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:background 0.1s;
+}
+.act-btn+.act-btn{border-top:1px solid rgba(255,255,255,0.06)}
+.act-btn{color:var(--blue)}
+.act-btn.del{color:var(--red)}
+.act-btn:active{background:var(--s3)}
+.act-cancel{
+  width:100%;padding:17px;
+  font-size:17px;font-weight:700;font-family:var(--f);
+  background:var(--s2);border:none;cursor:pointer;
+  color:var(--t1);border-radius:14px;transition:background 0.1s;
+}
+.act-cancel:active{background:var(--s3)}
+
+/* ── GitHub settings sheet ── */
+.set-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border)}
+.set-row:last-child{border-bottom:none}
+.set-icon{font-size:22px;width:32px;text-align:center;flex-shrink:0}
+.set-info{flex:1}
+.set-label{font-size:14px;font-weight:500;color:var(--t1)}
+.set-desc{font-size:12px;color:var(--t3);margin-top:2px;line-height:1.4}
+.set-arrow{color:var(--t3);font-size:14px}
+
+.info-box{background:rgba(255,159,10,0.1);border:1px solid rgba(255,159,10,0.25);border-radius:10px;padding:11px 13px;font-size:12px;color:var(--orange);line-height:1.6}
+
+.btn-row{display:flex;gap:9px;margin-top:4px}
+.pill-btn{
+  flex:1;padding:12px;border-radius:12px;border:none;
+  font-size:14px;font-weight:600;font-family:var(--f);
+  cursor:pointer;transition:opacity 0.12s;
+}
+.pill-btn:active{opacity:0.7}
+.pill-primary{background:var(--green);color:#000}
+.pill-secondary{background:var(--s2);color:var(--t2)}
+.pill-danger{background:rgba(255,69,58,0.15);color:var(--red)}
+
+/* Tag manager sheet */
+.tag-list{display:flex;flex-direction:column;gap:8px}
+.tag-item{display:flex;align-items:center;gap:10px;background:var(--s2);border-radius:12px;padding:12px 14px}
+.tag-item-name{flex:1;font-size:14px;font-weight:500}
+.tag-item-count{font-size:11px;color:var(--t3);flex-shrink:0}
+.tag-del{width:28px;height:28px;border-radius:7px;border:none;background:rgba(255,69,58,0.12);color:var(--red);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background 0.1s}
+.tag-del:active{background:rgba(255,69,58,0.25)}
+
+.add-tag-row{display:flex;gap:8px;margin-top:4px}
+.add-tag-row input{
+  flex:1;background:var(--s2);border:1.5px solid var(--border);
+  border-radius:12px;padding:11px 13px;color:var(--t1);
+  font-size:14px;font-family:var(--f);outline:none;-webkit-appearance:none;
+  transition:border-color 0.14s;
+}
+.add-tag-row input:focus{border-color:var(--green)}
+.add-tag-row input::placeholder{color:var(--t3)}
+.add-tag-add{
+  padding:11px 16px;border-radius:12px;border:none;
+  background:var(--green);color:#000;
+  font-size:14px;font-weight:700;font-family:var(--f);
+  cursor:pointer;transition:opacity 0.12s;white-space:nowrap;
+}
+.add-tag-add:active{opacity:0.7}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="hd">
+    <div class="hd-row">
+      <div class="hd-left">
+        <div class="hd-title">生物ノート</div>
+        <div class="hd-sub">Biology Practice</div>
+      </div>
+      <div class="hd-right">
+        <button class="icon-btn btn-sync" id="sync-btn" onclick="openSettings()" title="同期設定">⚙</button>
+        <button class="icon-btn btn-add" onclick="openSheet()" aria-label="追加">＋</button>
+      </div>
+    </div>
+    <div class="filter-bar" id="filter-bar"></div>
+  </div>
+
+  <!-- Sync status -->
+  <div class="sync-bar" id="sync-bar">
+    <div class="sync-dot" id="sync-dot"></div>
+    <span id="sync-msg">LocalStorage モード</span>
+  </div>
+
+  <!-- Controls -->
+  <div class="ctrl">
+    <span class="ctrl-count" id="count-text">0 問</span>
+    <button class="reveal-btn" id="reveal-btn" onclick="toggleAll()">
+      <span id="reveal-lbl">解答を全表示</span>
+    </button>
+  </div>
+
+  <!-- Cards -->
+  <div class="cards" id="cards"></div>
+</div>
+
+<!-- Shared overlay -->
+<div class="ov" id="ov" onclick="closeTopSheet()"></div>
+
+<!-- Add/Edit sheet -->
+<div class="sheet" id="sheet-edit">
+  <div class="sh-handle"></div>
+  <div class="sh-nav">
+    <button class="sh-cancel" onclick="closeSheet()">キャンセル</button>
+    <div class="sh-ttl" id="sh-ttl">問題を追加</div>
+    <button class="sh-save" onclick="saveQ()">保存</button>
+  </div>
+  <div class="sh-body">
+    <div class="fld">
+      <div class="fld-lbl">タグ</div>
+      <div class="tag-picker" id="tag-picker"></div>
+      <input id="i-tag" type="text" placeholder="タグを選択または直接入力…" autocomplete="off" oninput="filterTagPicker()" style="margin-top:8px">
+    </div>
+    <div class="fld">
+      <div class="fld-lbl">問題文</div>
+      <textarea id="i-q" placeholder="問題文を入力してください…"></textarea>
+    </div>
+    <div class="fld">
+      <div class="fld-lbl">解答</div>
+      <textarea id="i-a" class="ans-ta" placeholder="解答を入力&#10;（黒のりで隠されます）"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- Settings sheet -->
+<div class="sheet" id="sheet-settings">
+  <div class="sh-handle"></div>
+  <div class="sh-nav">
+    <button class="sh-cancel" onclick="closeSettings()">閉じる</button>
+    <div class="sh-ttl">設定</div>
+    <div style="width:60px"></div>
+  </div>
+  <div class="sh-body">
+
+    <div class="info-box">
+      ⚠️ GitHub Personal Access Token をここに保存します。このHTMLファイルを<strong>公開しないでください</strong>。個人端末専用でご利用ください。
+    </div>
+
+    <div class="fld">
+      <div class="fld-lbl">GitHub Personal Access Token</div>
+      <input id="i-pat" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" style="font-family:monospace;font-size:13px">
+      <div style="font-size:11px;color:var(--t3);margin-top:5px;line-height:1.5">
+        github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens<br>
+        権限: <strong style="color:var(--t2)">Gists: Read and write</strong>
+      </div>
+    </div>
+
+    <div class="fld">
+      <div class="fld-lbl">Gist ID（任意・空欄で自動作成）</div>
+      <input id="i-gist" type="text" placeholder="（空欄にすると初回保存時に自動作成）" autocomplete="off" style="font-family:monospace;font-size:13px">
+    </div>
+
+    <div class="btn-row">
+      <button class="pill-btn pill-primary" onclick="saveSettings()">接続・保存</button>
+      <button class="pill-btn pill-secondary" onclick="gistPull()">↓ 読み込み</button>
+    </div>
+
+    <div style="height:1px;background:var(--border)"></div>
+
+    <div class="fld">
+      <div class="fld-lbl">タグ管理</div>
+      <div class="tag-list" id="tag-list"></div>
+      <div class="add-tag-row" style="margin-top:8px">
+        <input id="i-new-tag" type="text" placeholder="新しいタグを追加…" autocomplete="off">
+        <button class="add-tag-add" onclick="addTagFromSettings()">追加</button>
+      </div>
+    </div>
+
+    <button class="pill-btn pill-danger" onclick="clearGistSettings()" style="margin-top:4px">接続情報をリセット</button>
+  </div>
+</div>
+
+<!-- Action overlay -->
+<div class="act-ov" id="act-ov" onclick="closeAction()"></div>
+<!-- Action sheet — z-index 111, above everything -->
+<div class="act-sheet" id="act-sheet">
+  <div class="act-group">
+    <button class="act-btn" onclick="doEdit()">編集</button>
+    <button class="act-btn del" onclick="doDelete()">削除</button>
+  </div>
+  <button class="act-cancel" onclick="closeAction()">キャンセル</button>
+</div>
+
+<script>
+/* ─────────────────────────────────────────
+   State
+───────────────────────────────────────── */
+const KEY_Q    = 'bio_v4_qs';
+const KEY_TAGS = 'bio_v4_tags';
+const KEY_PAT  = 'bio_v4_pat';
+const KEY_GIST = 'bio_v4_gist';
+
+let qs = [], tags = [], editId = null, actionId = null, filter = 'all', allOn = false;
+let activeSheet = null; // 'edit' | 'settings'
+
+const $ = id => document.getElementById(id);
+
+/* ─────────────────────────────────────────
+   Storage
+───────────────────────────────────────── */
+function loadLocal() {
+  try { qs   = JSON.parse(localStorage.getItem(KEY_Q))    || []; } catch { qs = []; }
+  try { tags = JSON.parse(localStorage.getItem(KEY_TAGS)) || []; } catch { tags = []; }
+}
+function saveLocal() {
+  localStorage.setItem(KEY_Q,    JSON.stringify(qs));
+  localStorage.setItem(KEY_TAGS, JSON.stringify(tags));
+}
+function getPAT()  { return localStorage.getItem(KEY_PAT)  || ''; }
+function getGist() { return localStorage.getItem(KEY_GIST) || ''; }
+
+/* ─────────────────────────────────────────
+   GitHub Gist sync
+───────────────────────────────────────── */
+function setSyncStatus(state, msg) {
+  const dot = $('sync-dot');
+  dot.className = 'sync-dot' + (state === 'ok' ? ' ok' : state === 'err' ? ' err' : state === 'ing' ? ' ing' : '');
+  $('sync-msg').textContent = msg;
+  const btn = $('sync-btn');
+  btn.classList.toggle('syncing', state === 'ing');
+}
+
+async function gistPush() {
+  const pat = getPAT(), gistId = getGist();
+  if (!pat) return;
+  setSyncStatus('ing', '保存中…');
+  try {
+    const body = { description: '生物ノート data', public: false,
+      files: { 'bio_data.json': { content: JSON.stringify({ qs, tags }, null, 2) } } };
+    let url = 'https://api.github.com/gists';
+    let method = 'POST';
+    if (gistId) { url += '/' + gistId; method = 'PATCH'; }
+    const res = await fetch(url, {
+      method, headers: { Authorization: 'token ' + pat, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    if (!gistId) { localStorage.setItem(KEY_GIST, data.id); $('i-gist').value = data.id; }
+    setSyncStatus('ok', 'GitHub Gist に保存済 ' + now());
+  } catch(e) {
+    setSyncStatus('err', '保存失敗: ' + e.message);
+  }
+}
+
+async function gistPull() {
+  const pat = getPAT(), gistId = getGist();
+  if (!pat || !gistId) { alert('PAT と Gist ID を設定してください。'); return; }
+  setSyncStatus('ing', '読み込み中…');
+  try {
+    const res = await fetch('https://api.github.com/gists/' + gistId, {
+      headers: { Authorization: 'token ' + pat }
+    });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    const content = data.files['bio_data.json']?.content;
+    if (!content) throw new Error('ファイルが見つかりません');
+    const parsed = JSON.parse(content);
+    qs   = parsed.qs   || [];
+    tags = parsed.tags || [];
+    saveLocal();
+    render();
+    setSyncStatus('ok', 'GitHub Gist から読み込み済 ' + now());
+    closeSettings();
+  } catch(e) {
+    setSyncStatus('err', '読み込み失敗: ' + e.message);
+  }
+}
+
+function now() {
+  return new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+}
+
+/* ─────────────────────────────────────────
+   Settings sheet
+───────────────────────────────────────── */
+function openSettings() {
+  $('i-pat').value  = getPAT();
+  $('i-gist').value = getGist();
+  renderTagList();
+  openOverlay('settings');
+}
+
+function closeSettings() { closeOverlay(); }
+
+function saveSettings() {
+  const pat  = $('i-pat').value.trim();
+  const gist = $('i-gist').value.trim();
+  if (!pat) { flashEl('i-pat'); return; }
+  localStorage.setItem(KEY_PAT, pat);
+  localStorage.setItem(KEY_GIST, gist);
+  setSyncStatus('ok', 'PAT を保存しました');
+  gistPush();
+  closeSettings();
+}
+
+function clearGistSettings() {
+  if (!confirm('接続情報（PAT・Gist ID）を削除しますか？\n問題データは残ります。')) return;
+  localStorage.removeItem(KEY_PAT);
+  localStorage.removeItem(KEY_GIST);
+  setSyncStatus('', 'LocalStorage モード');
+  $('i-pat').value = ''; $('i-gist').value = '';
+  closeSettings();
+}
+
+/* ─────────────────────────────────────────
+   Tag management
+───────────────────────────────────────── */
+function renderTagList() {
+  const usedCounts = {};
+  qs.forEach(q => { if (q.tag) usedCounts[q.tag] = (usedCounts[q.tag] || 0) + 1; });
+  $('tag-list').innerHTML = tags.length ? tags.map(t => `
+    <div class="tag-item">
+      <span class="tag-item-name">${esc(t)}</span>
+      <span class="tag-item-count">${usedCounts[t] || 0} 問</span>
+      <button class="tag-del" onclick="deleteTag('${esc(t)}')">×</button>
+    </div>`).join('') :
+    `<div style="color:var(--t3);font-size:13px;padding:8px 0">タグがありません</div>`;
+}
+
+function addTagFromSettings() {
+  const v = $('i-new-tag').value.trim();
+  if (!v) return;
+  if (!tags.includes(v)) { tags.push(v); saveLocal(); }
+  $('i-new-tag').value = '';
+  renderTagList();
+  render();
+  if (getPAT()) gistPush();
+}
+
+function deleteTag(t) {
+  if (!confirm(`タグ「${t}」を削除しますか？\n（このタグが付いた問題のタグはクリアされます）`)) return;
+  tags = tags.filter(x => x !== t);
+  qs.forEach(q => { if (q.tag === t) q.tag = ''; });
+  saveLocal();
+  renderTagList();
+  render();
+  if (getPAT()) gistPush();
+}
+
+/* ─────────────────────────────────────────
+   Add/Edit sheet
+───────────────────────────────────────── */
+function openSheet(id = null) {
+  editId = id;
+  $('sh-ttl').textContent = id ? '問題を編集' : '問題を追加';
+  const q = id ? qs.find(x => x.id === id) : null;
+  $('i-tag').value = q?.tag || '';
+  $('i-q').value   = q?.question || '';
+  $('i-a').value   = q?.answer   || '';
+  renderTagPicker(q?.tag || '');
+  openOverlay('edit');
+  setTimeout(() => $('i-q').focus(), 360);
+}
+
+function closeSheet() { closeOverlay(); editId = null; }
+
+function renderTagPicker(selected = '') {
+  const filtered_tags = tags.filter(t => t.toLowerCase().includes($('i-tag').value.toLowerCase()));
+  $('tag-picker').innerHTML = filtered_tags.map(t => `
+    <button class="tag-opt ${t === selected ? 'sel' : ''}" onclick="selectTag('${esc(t)}')">${esc(t)}</button>
+  `).join('') +
+  `<button class="tag-opt new" onclick="addTagInline()">＋ 新規</button>`;
+}
+
+function filterTagPicker() { renderTagPicker($('i-tag').value); }
+
+function selectTag(t) {
+  $('i-tag').value = t;
+  renderTagPicker(t);
+}
+
+function addTagInline() {
+  const v = $('i-tag').value.trim();
+  if (!v) { $('i-tag').focus(); return; }
+  if (!tags.includes(v)) { tags.push(v); saveLocal(); }
+  renderTagPicker(v);
+}
+
+function saveQ() {
+  const tag = $('i-tag').value.trim();
+  const q   = $('i-q').value.trim();
+  const a   = $('i-a').value.trim();
+  if (!q) { flashEl('i-q'); return; }
+  if (!a) { flashEl('i-a'); return; }
+  // auto-add new tag
+  if (tag && !tags.includes(tag)) { tags.push(tag); }
+  if (editId !== null) {
+    const i = qs.findIndex(x => x.id === editId);
+    if (i !== -1) qs[i] = { ...qs[i], tag, question: q, answer: a };
+  } else {
+    qs.push({ id: Date.now(), tag, question: q, answer: a, createdAt: new Date().toISOString() });
+  }
+  saveLocal();
+  closeSheet();
+  render();
+  if (getPAT()) gistPush();
+}
+
+/* ─────────────────────────────────────────
+   Action sheet
+───────────────────────────────────────── */
+function openAction(id) {
+  actionId = id;
+  $('act-ov').classList.add('on');
+  $('act-sheet').classList.add('on');
+}
+function closeAction() {
+  $('act-ov').classList.remove('on');
+  $('act-sheet').classList.remove('on');
+  actionId = null;
+}
+function doEdit()   { const id = actionId; closeAction(); setTimeout(() => openSheet(id), 100); }
+function doDelete() {
+  qs = qs.filter(q => q.id !== actionId);
+  saveLocal(); closeAction(); render();
+  if (getPAT()) gistPush();
+}
+
+/* ─────────────────────────────────────────
+   Overlay helper
+───────────────────────────────────────── */
+function openOverlay(sheet) {
+  activeSheet = sheet;
+  $('ov').classList.add('on');
+  $('sheet-' + sheet).classList.add('on');
+}
+function closeOverlay() {
+  if (!activeSheet) return;
+  $('ov').classList.remove('on');
+  $('sheet-' + activeSheet).classList.remove('on');
+  activeSheet = null;
+}
+function closeTopSheet() { closeOverlay(); }
+
+/* ─────────────────────────────────────────
+   Reveal
+───────────────────────────────────────── */
+function toggleAns(id) {
+  const w = document.querySelector(`.ans-wrap[data-id="${id}"]`);
+  const m = w.querySelector('.mask');
+  const on = m.classList.contains('off');
+  m.classList.toggle('off', !on);
+  w.classList.toggle('on', !on);
+}
+function toggleAll() {
+  allOn = !allOn;
+  document.querySelectorAll('.mask').forEach(m => m.classList.toggle('off', allOn));
+  document.querySelectorAll('.ans-wrap').forEach(w => w.classList.toggle('on', allOn));
+  $('reveal-btn').classList.toggle('on', allOn);
+  $('reveal-lbl').textContent = allOn ? '解答を全非表示' : '解答を全表示';
+}
+
+/* ─────────────────────────────────────────
+   Filter
+───────────────────────────────────────── */
+function setFilter(tag) { filter = tag; render(); }
+function getFiltered()  { return filter === 'all' ? qs : qs.filter(q => q.tag === filter); }
+
+/* ─────────────────────────────────────────
+   Helpers
+───────────────────────────────────────── */
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function flashEl(id) {
+  const el = $(id);
+  el.style.borderColor = 'var(--red)';
+  el.focus();
+  setTimeout(() => el.style.borderColor = '', 1100);
+}
+
+/* ─────────────────────────────────────────
+   Render
+───────────────────────────────────────── */
+function render() {
+  // reset reveal
+  allOn = false;
+  $('reveal-btn').classList.remove('on');
+  $('reveal-lbl').textContent = '解答を全表示';
+
+  // filter chips
+  const allTags = [...new Set([...tags, ...qs.map(q => q.tag).filter(Boolean)])].sort();
+  $('filter-bar').innerHTML =
+    `<button class="chip ${filter==='all'?'act':''}" onclick="setFilter('all')">すべて</button>` +
+    allTags.map(t => `<button class="chip ${filter===t?'act':''}" onclick="setFilter('${esc(t)}')">${esc(t)}</button>`).join('');
+
+  const list = getFiltered();
+  $('count-text').textContent = `${list.length} 問`;
+
+  const el = $('cards');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty">
+      <div class="empty-icon">🧬</div>
+      <div class="empty-ttl">問題がありません</div>
+      <div class="empty-sub">右上の＋から<br>問題を追加しましょう</div>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = list.map((q, i) => `
+    <div class="card" style="animation-delay:${Math.min(i*0.04,0.25)}s">
+      <div class="card-head">
+        <div class="card-meta">
+          <span class="q-num">Q${i+1}</span>
+          ${q.tag ? `<span class="tag-pill">${esc(q.tag)}</span>` : ''}
+        </div>
+        <button class="menu-btn" onclick="openAction(${q.id})">···</button>
+      </div>
+      <div class="q-text">${esc(q.question)}</div>
+      <div class="ans-wrap" data-id="${q.id}">
+        <div class="ans-head">
+          <div class="ans-dot"></div>
+          <div class="ans-lbl">解答</div>
+        </div>
+        <div class="ans-block" onclick="toggleAns(${q.id})">
+          <div class="ans-text">${esc(q.answer)}</div>
+          <div class="mask"><span class="mask-txt">タップして表示</span></div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ─────────────────────────────────────────
+   Sample data
+───────────────────────────────────────── */
+function initSample() {
+  if (qs.length) return;
+  tags = ['細胞分裂','光合成','神経','遺伝','免疫'];
+  qs = [
+    { id: 1, tag: '細胞分裂', question: '細胞周期において、DNA複製はどの時期に起こるか。また、その時期に働く主な酵素とその役割を説明せよ。', answer: 'S期（合成期）に起こる。\n・DNAポリメラーゼ：5\'→3\'方向にDNA鎖を合成\n・DNAヘリカーゼ：二重らせんをほどく\n・DNAプライマーゼ：RNAプライマーを合成\n・DNAリガーゼ：岡崎フラグメントを連結', createdAt: new Date().toISOString() },
+    { id: 2, tag: '光合成', question: 'C4植物がC3植物と比べて乾燥・高温環境に適応している理由を、光合成の反応経路の違いに触れながら説明せよ。', answer: 'C4植物は葉肉細胞でCO₂をPEPカルボキシラーゼによりC4化合物に固定し、維管束鞘細胞でカルビン回路に渡す。気孔を半閉鎖しながら高濃度CO₂をルビスコへ供給でき、水損失を抑えつつ光合成効率を維持。高温でも光呼吸が起きにくい。', createdAt: new Date().toISOString() },
+    { id: 3, tag: '神経', question: '静止電位が生じる仕組みを、イオンの濃度勾配と膜透過性の観点から説明せよ。', answer: '安静時は細胞膜のK⁺透過性が高く、濃度勾配に従ってK⁺が細胞外へ流出。内側に負の電位が残り約−70mVの静止電位が生じる。Na⁺は透過性が低く、Na⁺/K⁺ポンプが勾配を維持する。', createdAt: new Date().toISOString() },
+  ];
+  saveLocal();
+}
+
+/* ─────────────────────────────────────────
+   Init
+───────────────────────────────────────── */
+loadLocal();
+initSample();
+
+// Sync status on load
+if (getPAT()) {
+  setSyncStatus('ok', 'Gist 接続済 — ' + (getGist() ? getGist().slice(0,8)+'…' : '未取得'));
+} else {
+  setSyncStatus('', 'LocalStorage モード');
+}
+
+render();
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeOverlay(); closeAction(); }
+});
+</script>
+</body>
+</html>
